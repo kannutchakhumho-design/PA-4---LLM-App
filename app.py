@@ -2,7 +2,6 @@ import streamlit as st
 import pandas as pd
 import json
 import re
-import mimetypes
 from google import genai
 from google.genai import types
 
@@ -57,31 +56,22 @@ st.title("📝 한국어 번역 แปลภาษาเกาหลี จำ�
 st.markdown("วางบทความ เนื้อเพลง หรือบทสนทนา ระบบจะสรุป **บทแปลรวมทั้งย่อหน้า** ก่อน แล้วค่อย **ตัดแบ่งวิเคราะห์คำศัพท์และไวยากรณ์ทีละประโยค**")
 st.caption("⚠️ หมายเหตุ: หากระบบขึ้นข้อความ Error ให้ลองกดปุ่ม start ใหม่อีกครั้ง")
 
-if "uploader_key" not in st.session_state:
-    st.session_state["uploader_key"] = 0
+korean_text = st.text_area(
+    "วางข้อความภาษาเกาหลีที่ต้องการแปลและวิเคราะห์:",
+    height=160,
+    placeholder="ตัวอย่างยุคปัจจุบัน: 오늘 날씨가 정말 좋네요. 친구와 같이 한강공원에 가서 치킨을 먹을 거예요.\nตัวอย่างย้อนยุค: 이리 오너라! 네가 어찌하여 이곳에 왔느냐?"
+)
 
-if "active_source" not in st.session_state:
-    st.session_state["active_source"] = "text"
+if st.button("🚀start🚀", type="primary", use_container_width=True):
+    current_text = korean_text.strip()
+    has_other_lang = re.search(r'[^\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uD7B0-\uD7FF0-9\s\W_]', current_text) if current_text else False
+    has_korean = re.search(r'[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F]', current_text) if current_text else False
 
-def set_source_text():
-    st.session_state["active_source"] = "text"
-
-def set_source_file():
-    st.session_state["active_source"] = "file"
-
-tab1, tab2 = st.tabs(["✍️ พิมพ์ / วางข้อความภาษาเกาหลี", "📁 อัปโหลดไฟล์ "])
-
-request_contents = None
-
-with tab1:
-    korean_text = st.text_area(
-        "วางข้อความภาษาเกาหลีที่ต้องการแปลและวิเคราะห์:",
-        height=160,
-        placeholder="ตัวอย่างยุคปัจจุบัน: 오늘 날씨가 정말 좋네요. 친구와 같이 한강공원에 가서 치킨을 먹을 거예요.\nตัวอย่างย้อนยุค: 이리 오너라! 네가 어찌하여 이곳에 왔느냐?",
-        on_change=set_source_text
-    )
-    
-    if korean_text.strip():
+    if not current_text:
+        st.warning("⚠️ กรุณาวางข้อความภาษาเกาหลีก่อนกดปุ่ม")
+    elif has_other_lang or not has_korean:
+        st.warning("⚠️ กรุณาใส่ข้อมูลเป็นภาษาเกาหลี")
+    else:
         request_contents = f"""
         จงแปลภาพรวมของข้อความภาษาเกาหลีทั้งหมดนี้ให้สละสลวยต่อเนื่องกันก่อน 
         จากนั้นค่อยตัดแบ่งออกเป็น 'ทีละประโยค' (Sentence by Sentence) 
@@ -89,77 +79,14 @@ with tab1:
         พร้อมแปลคำศัพท์เรียงต่อเนื่องตามลำดับในประโยค และอธิบายไวยากรณ์พร้อมแต่งตัวอย่างประโยคเพิ่มเติม:
         
         ข้อความ:
-        {korean_text}
+        {current_text}
         """
 
-with tab2:
-    st.markdown("อัปโหลดไฟล์ได้ทุกนามสกุล (เช่น `.csv`, `.txt`, `.pdf`, รูปภาพ `.jpg/.png`, ไฟล์เสียง ฯลฯ)")
-    uploaded_file = st.file_uploader("เลือกไฟล์ที่ต้องการวิเคราะห์", key=f"uploader_{st.session_state['uploader_key']}", on_change=set_source_file)
-    
-    if uploaded_file is not None:
-        file_name = uploaded_file.name.lower()
-        
-        if file_name.endswith(".csv"):
-            input_df = pd.read_csv(uploaded_file)
-            st.write("ตัวอย่างข้อมูลในไฟล์ CSV:")
-            st.dataframe(input_df.head(), use_container_width=True)
-            
-            target_col = st.selectbox("เลือกคอลัมน์ที่มีข้อความภาษาเกาหลี:", input_df.columns)
-            sentences_list = input_df[target_col].dropna().head(30).tolist()
-            request_contents = f"""
-            จงแปลภาพรวมของรายการประโยคต่อไปนี้ให้ต่อเนื่องกันก่อน จากนั้นค่อยวิเคราะห์ทีละประโยค
-            (สไตล์การแปล: {translation_style}, เพศของผู้พูด: {speaker_gender}, ไม่ต้องใส่คำลงท้ายประโยค และไม่ต้องใส่คำอ่าน):
-            {sentences_list}
-            """
-        else:
-            st.info(f"📎 แนบไฟล์สำเร็จ: **{uploaded_file.name}** ({uploaded_file.size / 1024:.1f} KB)")
-            file_bytes = uploaded_file.getvalue()
-            
-            mime_type = uploaded_file.type
-            if not mime_type:
-                guessed_type, _ = mimetypes.guess_type(uploaded_file.name)
-                mime_type = guessed_type if guessed_type else "text/plain"
-            
-            if mime_type.startswith("image/"):
-                st.image(file_bytes, caption="ภาพที่อัปโหลด", width=350)
-                
-            prompt_for_file = f"""
-            จงอ่านและดึงข้อความภาษาเกาหลีทั้งหมดที่ปรากฏในไฟล์แนบนี้ 
-            แล้วแปลภาพรวมทั้งหมดให้สละสลวยต่อเนื่องกันก่อน 
-            จากนั้นค่อยตัดแบ่งออกเป็น 'ทีละประโยค' (Sentence by Sentence) 
-            โดยใช้สไตล์การแปล '{translation_style}' และให้ผู้พูดเป็น '{speaker_gender}' (ไม่ต้องใส่คำลงท้ายประโยค และไม่ต้องใส่คำอ่าน)
-            พร้อมแปลคำศัพท์เรียงต่อเนื่องตามลำดับในประโยค และอธิบายไวยากรณ์พร้อมแต่งตัวอย่างประโยคเพิ่มเติม
-            """
-            
-            request_contents = [
-                types.Part.from_bytes(data=file_bytes, mime_type=mime_type),
-                prompt_for_file
-            ]
-
-
-if st.button("🚀start🚀", type="primary", use_container_width=True):
-    use_file = (st.session_state["active_source"] == "file" and uploaded_file is not None)
-    use_text = (st.session_state["active_source"] == "text" and korean_text.strip() != "")
-
-    if not use_file and not use_text:
-        st.warning("⚠️ กรุณาวางข้อความภาษาเกาหลี หรืออัปโหลดไฟล์ก่อนกดปุ่ม")
-    elif use_text:
-        has_other_lang = re.search(r'[^\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uD7B0-\uD7FF0-9\s\W_]', korean_text)
-        has_korean = re.search(r'[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F]', korean_text)
-        
-        if has_other_lang or not has_korean:
-            st.warning("⚠️ กรุณาใส่ข้อมูลเป็นภาษาเกาหลี")
-            st.stop()
-            
-        if uploaded_file is not None:
-            st.session_state["uploader_key"] += 1
-
-    if use_file or use_text:
         with st.spinner("🤖 Gemini กำลังเรียบเรียง และวิเคราะห์ทีละประโยค..\n.잠시만 기다려 주세요 ( ･ิ ͜ʖ ･ิ)"):
             try:
                 system_instruction = f"""
                 คุณคือครูสอนภาษาเกาหลีผู้เชี่ยวชาญสำหรับคนไทย
-                หน้าที่ของคุณคือรับข้อความหรือไฟล์ที่มีภาษาเกาหลี แล้วทำการแปลภาพรวมทั้งบทความให้ต่อเนื่องสละสลวยก่อน จากนั้นจึงแบ่งออกเป็น 'ทีละประโยค' ตามลำดับ
+                หน้าที่ของคุณคือรับข้อความภาษาเกาหลี แล้วทำการแปลภาพรวมทั้งบทความให้ต่อเนื่องสละสลวยก่อน จากนั้นจึงแบ่งออกเป็น 'ทีละประโยค' ตามลำดับ
                 
                 กฎการแปลและการวิเคราะห์:
 1. **ไม่ต้องใส่คำอ่าน (Romanization/คำอ่านไทย) ในทุกส่วน**
@@ -172,6 +99,7 @@ if st.button("🚀start🚀", type="primary", use_container_width=True):
   - จบประโยคแบบโบราณโดยไม่มีคำลงท้าย (เช่น "...มาทำไมรึ", "...จงไปซะ")
 6. **รูปแบบการแสดงคำศัพท์ (`vocabulary`):** 
   - ให้ดึงเฉพาะคำศัพท์หลัก (คำนาม, คำกริยา, คำคุณศัพท์, คำวิเศษณ์ ฯลฯ) เรียงตามลำดับที่ปรากฏในประโยค 
+  - **ห้ามดึงเครื่องหมายวรรคตอน ตัวอักษรพิเศษ หรือสัญลักษณ์ต่างๆ มาแปลหรือแสดงในรายการคำศัพท์เด็ดขาด** (เช่น ., !, ?, ~, -, (), "", ★, ♡, ฯลฯ ให้ข้ามไปทั้งหมด)
   - **ตัดคำชี้ (Particles) ออกทั้งหมด** (เช่น 은/는, 이/가, 을/를, 에, 에서, 도, 만, 로/으로, 와/과 ฯลฯ ไม่ต้องนำมาแสดงในรายการคำศัพท์)
   - แสดงในรูปแบบ `คำศัพท์ = ความหมาย` และ **ขึ้นบรรทัดใหม่ด้วย `  \n` ในแต่ละคำ** (เช่น "저 = ฉัน  \n아침 = ตอนเช้า  \n일찍 = แต่เช้า / เร็ว  \n일어납니다 = ตื่น")
   - **ห้ามแยกประกอบคำทักทาย คำเชื่อม และสำนวน:** หากพบคำทักทายสำเร็จรูป (เช่น 안녕하세요, 감사합니다, 죄송합니다), คำเชื่อมประโยค (เช่น 그리고, 그런데, 하지만, 그래서, 그다음에) หรือสำนวน/วลีตายตัว ให้ยกมาแปลทั้งคำเต็มๆ เลย ห้ามแยกเป็นรากศัพท์หรือแยกย่อยส่วนประกอบเด็ดขาด
@@ -221,7 +149,8 @@ if st.button("🚀start🚀", type="primary", use_container_width=True):
                 st.success(f"✅ แปลและวิเคราะห์เสร็จสิ้นทั้งหมด {len(result_df)} ประโยค!")
                 
             except Exception as e:
-                st.error(f"เกิดข้อผิดพลาดในการประมวลผลไฟล์หรือเชื่อมต่อ API: {e}")
+                st.error(f"เกิดข้อผิดพลาดในการประมวลผลหรือเชื่อมต่อ API: {e}")
+
 
 if "sentence_df" in st.session_state:
     st.markdown("---")

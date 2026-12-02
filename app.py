@@ -56,14 +56,6 @@ st.title("📝 한국어 번역 แปลภาษาเกาหลี จำ�
 st.markdown("วางบทความ เนื้อเพลง หรือบทสนทนา ระบบจะสรุป **บทแปลรวมทั้งย่อหน้า** ก่อน แล้วค่อย **ตัดแบ่งวิเคราะห์คำศัพท์และไวยากรณ์ทีละประโยค**")
 st.caption("⚠️ หมายเหตุ: หากระบบขึ้นข้อความ Error ให้ลองกดปุ่ม start ใหม่อีกครั้ง")
 
-korean_text = st.text_area(
-    "วางข้อความภาษาเกาหลีที่ต้องการแปลและวิเคราะห์:",
-    height=160,
-    placeholder="ตัวอย่างยุคปัจจุบัน: 오늘 날씨가 정말 좋네요. 친구와 같이 한강공원에 가서 치킨을 먹을 거예요.\nตัวอย่างย้อนยุค: 이리 오너라! 네가 어찌하여 이곳에 왔느냐?"
-)
-
-
-
 if "clear_trigger" not in st.session_state:
     st.session_state["clear_trigger"] = 0
 
@@ -88,14 +80,11 @@ with col2:
             del st.session_state["full_translation"]
         st.rerun()
 
-
-
-
-
+if start_btn:
     current_text = korean_text.strip()
     has_other_lang = re.search(r'[^\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uD7B0-\uD7FF0-9\s\W_]', current_text) if current_text else False
     has_korean = re.search(r'[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F]', current_text) if current_text else False
-    
+
     if not current_text:
         st.warning("⚠️ กรุณาวางข้อความภาษาเกาหลีก่อนกดปุ่ม")
     elif has_other_lang or not has_korean:
@@ -178,7 +167,7 @@ with col2:
                 st.success(f"✅ แปลและวิเคราะห์เสร็จสิ้นทั้งหมด {len(result_df)} ประโยค!")
                 
             except Exception as e:
-                st.error(f"เกิดข้อผิดพลาดในการประมวลผลหรือเชื่อมต่อ API: {e}")
+                st.error(f"เกิดข้อผิดพลาดในการประมวลผลไฟล์หรือเชื่อมต่อ API: {e}")
 
 
 if "sentence_df" in st.session_state:

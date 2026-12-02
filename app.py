@@ -62,6 +62,36 @@ korean_text = st.text_area(
     placeholder="ตัวอย่างยุคปัจจุบัน: 오늘 날씨가 정말 좋네요. 친구와 같이 한강공원에 가서 치킨을 먹을 거예요.\nตัวอย่างย้อนยุค: 이리 오너라! 네가 어찌하여 이곳에 왔느냐?"
 )
 
+
+
+if "clear_trigger" not in st.session_state:
+    st.session_state["clear_trigger"] = 0
+
+korean_text = st.text_area(
+    "วางข้อความภาษาเกาหลีที่ต้องการแปลและวิเคราะห์:",
+    height=160,
+    placeholder="ตัวอย่างยุคปัจจุบัน: 오늘 날씨가 정말 좋네요. 친구와 같이 한강공원에 가서 치킨을 먹을 거예요.\nตัวอย่างย้อนยุค: 이리 오너라! 네가 어찌하여 이곳에 왔느냐?",
+    key=f"korean_input_{st.session_state['clear_trigger']}"
+)
+
+col1, col2 = st.columns([4, 1])
+
+with col1:
+    start_btn = st.button("🚀start🚀", type="primary", use_container_width=True)
+
+with col2:
+    if st.button("🗑️ ล้างข้อความ", use_container_width=True):
+        st.session_state["clear_trigger"] += 1
+        if "sentence_df" in st.session_state:
+            del st.session_state["sentence_df"]
+        if "full_translation" in st.session_state:
+            del st.session_state["full_translation"]
+        st.rerun()
+
+
+
+
+
 if st.button("🚀start🚀", type="primary", use_container_width=True):
     current_text = korean_text.strip()
     has_other_lang = re.search(r'[^\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uD7B0-\uD7FF0-9\s\W_]', current_text) if current_text else False

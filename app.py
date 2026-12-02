@@ -91,7 +91,7 @@ with col2:
 
 
 
-if start_btn:
+
     current_text = korean_text.strip()
     has_other_lang = re.search(r'[^\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uD7B0-\uD7FF0-9\s\W_]', current_text) if current_text else False
     has_korean = re.search(r'[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F]', current_text) if current_text else False

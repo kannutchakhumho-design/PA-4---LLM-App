@@ -72,26 +72,18 @@ with tab1:
         height=160,
         placeholder="ตัวอย่างยุคปัจจุบัน: 오늘 날씨가 정말 좋네요. 친구와 같이 한강공원에 가서 치킨을 먹을 거예요.\nตัวอย่างย้อนยุค: 이리 오너라! 네가 어찌하여 이곳에 왔느냐?"
     )
-    if korean_text.strip():
-        
-        has_other_lang = re.search(r'[^\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uD7B0-\uD7FF0-9\s\W_]', korean_text)
     
-        has_korean = re.search(r'[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F]', korean_text)
         
-        if has_other_lang:
-            st.warning("⚠️ กรุณาใส่ข้อมูลเป็นภาษาเกาหลี")
-        elif not has_korean:
-            st.warning("⚠️กรุณาใส่ข้อมูลเป็นภาษาเกาหลี")
-        else:
-            request_contents = f"""
-            จงแปลภาพรวมของข้อความภาษาเกาหลีทั้งหมดนี้ให้สละสลวยต่อเนื่องกันก่อน 
-            จากนั้นค่อยตัดแบ่งออกเป็น 'ทีละประโยค' (Sentence by Sentence) 
-            โดยใช้สไตล์การแปล '{translation_style}' และให้ผู้พูดเป็น '{speaker_gender}' (ไม่ต้องใส่คำลงท้ายประโยค และไม่ต้องใส่คำอ่าน)
-            พร้อมแปลคำศัพท์เรียงต่อเนื่องตามลำดับในประโยค และอธิบายไวยากรณ์พร้อมแต่งตัวอย่างประโยคเพิ่มเติม:
-            
-            ข้อความ:
-            {korean_text}
-            """
+    if korean_text.strip():
+        request_contents = f"""
+        จงแปลภาพรวมของข้อความภาษาเกาหลีทั้งหมดนี้ให้สละสลวยต่อเนื่องกันก่อน 
+        จากนั้นค่อยตัดแบ่งออกเป็น 'ทีละประโยค' (Sentence by Sentence) 
+        โดยใช้สไตล์การแปล '{translation_style}' และให้ผู้พูดเป็น '{speaker_gender}' (ไม่ต้องใส่คำลงท้ายประโยค และไม่ต้องใส่คำอ่าน)
+        พร้อมแปลคำศัพท์เรียงต่อเนื่องตามลำดับในประโยค และอธิบายไวยากรณ์พร้อมแต่งตัวอย่างประโยคเพิ่มเติม:
+        
+        ข้อความ:
+        {korean_text}
+        """
 
 with tab2:
    
@@ -141,10 +133,19 @@ with tab2:
 
 if st.button("🚀start🚀", type="primary", use_container_width=True):
     if not request_contents:
+       has_other_lang = re.search(r'[^\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uD7B0-\uD7FF0-9\s\W_]', korean_text) if korean_text.strip() else False
+    has_korean = re.search(r'[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F]', korean_text) if korean_text.strip() else False
+
+    if not request_contents:
         st.warning("⚠️ กรุณาวางข้อความภาษาเกาหลี หรืออัปโหลดไฟล์ก่อนกดปุ่ม")
+    elif korean_text.strip() and (has_other_lang or not has_korean):
+        st.warning("⚠️ กรุณาใส่ข้อมูลเป็นภาษาเกาหลี")
     else:
         with st.spinner("🤖 Gemini กำลังเรียบเรียง และวิเคราะห์ทีละประโยค..\n.잠시만 기다려 주세요 ( ･ิ ͜ʖ ･ิ)"):
             try:
+                ... 
+   
+   
                 system_instruction = f"""
                 คุณคือครูสอนภาษาเกาหลีผู้เชี่ยวชาญสำหรับคนไทย
                 หน้าที่ของคุณคือรับข้อความหรือไฟล์ที่มีภาษาเกาหลี แล้วทำการแปลภาพรวมทั้งบทความให้ต่อเนื่องสละสลวยก่อน จากนั้นจึงแบ่งออกเป็น 'ทีละประโยค' ตามลำดับ

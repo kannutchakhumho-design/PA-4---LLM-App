@@ -26,6 +26,7 @@ with st.sidebar:
     speaker_gender = st.radio(
         "เพศของประธาน(สำหรับคำลงท้าย/สรรพนาม):",
         [
+            
             "ผู้หญิง",
             "ผู้ชาย",
             "ไม่ระบุเพศ"
@@ -82,8 +83,9 @@ with tab1:
         """
 
 with tab2:
+   
     st.markdown("อัปโหลดไฟล์ได้ทุกนามสกุล (เช่น `.csv`, `.txt`, `.pdf`, รูปภาพ `.jpg/.png`, ไฟล์เสียง ฯลฯ)")
-    uploaded_file = st.file_uploader("เลือกไฟล์ที่ต้องการวิเคราะห์")
+    uploaded_file = st.file_uploader("เลือกไฟล์ที่ต้องการวิเคราะห์", key=f"uploader_{st.session_state['uploader_key']}")
     
     if uploaded_file is not None:
         file_name = uploaded_file.name.lower()
@@ -193,6 +195,14 @@ if st.button("🚀start🚀", type="primary", use_container_width=True):
                 
                 st.session_state["full_translation"] = full_trans
                 st.session_state["sentence_df"] = result_df
+                st.session_state["full_translation"] = full_trans
+                st.session_state["sentence_df"] = result_df
+                
+                # ถ้ามีการอัปโหลดไฟล์ไว้ ให้บวก key เพิ่มเพื่อลบไฟล์เก่าออกอัตโนมัติทันทีที่แปลเสร็จ
+                if uploaded_file is not None:
+                    st.session_state["uploader_key"] += 1
+                    st.rerun()
+                
                 st.success(f"✅ แปลและวิเคราะห์เสร็จสิ้นทั้งหมด {len(result_df)} ประโยค!")
                 
             except Exception as e:

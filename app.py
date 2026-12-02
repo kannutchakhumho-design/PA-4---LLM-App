@@ -60,6 +60,15 @@ st.caption("⚠️ หมายเหตุ: หากระบบขึ้น�
 if "uploader_key" not in st.session_state:
     st.session_state["uploader_key"] = 0
 
+if "active_source" not in st.session_state:
+    st.session_state["active_source"] = "text"
+
+def set_source_text():
+    st.session_state["active_source"] = "text"
+
+def set_source_file():
+    st.session_state["active_source"] = "file"
+
 tab1, tab2 = st.tabs(["✍️ พิมพ์ / วางข้อความภาษาเกาหลี", "📁 อัปโหลดไฟล์ "])
 
 request_contents = None
@@ -68,7 +77,8 @@ with tab1:
     korean_text = st.text_area(
         "วางข้อความภาษาเกาหลีที่ต้องการแปลและวิเคราะห์:",
         height=160,
-        placeholder="ตัวอย่างยุคปัจจุบัน: 오늘 날씨가 정말 좋네요. 친구와 같이 한강공원에 가서 치킨을 먹을 거예요.\nตัวอย่างย้อนยุค: 이리 오너라! 네가 어찌하여 이곳에 왔느냐?"
+        placeholder="ตัวอย่างยุคปัจจุบัน: 오늘 날씨가 정말 좋네요. 친구와 같이 한강공원에 가서 치킨을 먹을 거예요.\nตัวอย่างย้อนยุค: 이리 오너라! 네가 어찌하여 이곳에 왔느냐?",
+        on_change=set_source_text
     )
     
     if korean_text.strip():
@@ -84,9 +94,9 @@ with tab1:
 
 with tab2:
     st.markdown("อัปโหลดไฟล์ได้ทุกนามสกุล (เช่น `.csv`, `.txt`, `.pdf`, รูปภาพ `.jpg/.png`, ไฟล์เสียง ฯลฯ)")
-    uploaded_file = st.file_uploader("เลือกไฟล์ที่ต้องการวิเคราะห์", key=f"uploader_{st.session_state['uploader_key']}")
+    uploaded_file = st.file_uploader("เลือกไฟล์ที่ต้องการวิเคราะห์", key=f"uploader_{st.session_state['uploader_key']}", on_change=set_source_file)
     
-    if uploaded_file is not None and not korean_text.strip():
+    if uploaded_file is not None:
         file_name = uploaded_file.name.lower()
         
         if file_name.endswith(".csv"):
@@ -128,14 +138,23 @@ with tab2:
 
 
 if st.button("🚀start🚀", type="primary", use_container_width=True):
-    has_other_lang = re.search(r'[^\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uD7B0-\uD7FF0-9\s\W_]', korean_text) if korean_text.strip() else False
-    has_korean = re.search(r'[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F]', korean_text) if korean_text.strip() else False
+    use_file = (st.session_state["active_source"] == "file" and uploaded_file is not None)
+    use_text = (st.session_state["active_source"] == "text" and korean_text.strip() != "")
 
-    if not request_contents:
+    if not use_file and not use_text:
         st.warning("⚠️ กรุณาวางข้อความภาษาเกาหลี หรืออัปโหลดไฟล์ก่อนกดปุ่ม")
-    elif korean_text.strip() and (has_other_lang or not has_korean):
-        st.warning("⚠️ กรุณาใส่ข้อมูลเป็นภาษาเกาหลี")
-    else:
+    elif use_text:
+        has_other_lang = re.search(r'[^\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uD7B0-\uD7FF0-9\s\W_]', korean_text)
+        has_korean = re.search(r'[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F]', korean_text)
+        
+        if has_other_lang or not has_korean:
+            st.warning("⚠️ กรุณาใส่ข้อมูลเป็นภาษาเกาหลี")
+            st.stop()
+            
+        if uploaded_file is not None:
+            st.session_state["uploader_key"] += 1
+
+    if use_file or use_text:
         with st.spinner("🤖 Gemini กำลังเรียบเรียง และวิเคราะห์ทีละประโยค..\n.잠시만 기다려 주세요 ( ･ิ ͜ʖ ･ิ)"):
             try:
                 system_instruction = f"""
@@ -199,15 +218,10 @@ if st.button("🚀start🚀", type="primary", use_container_width=True):
                 st.session_state["full_translation"] = full_trans
                 st.session_state["sentence_df"] = result_df
                 
-                if uploaded_file is not None:
-                    st.session_state["uploader_key"] += 1
-                    st.rerun()
-                
                 st.success(f"✅ แปลและวิเคราะห์เสร็จสิ้นทั้งหมด {len(result_df)} ประโยค!")
                 
             except Exception as e:
                 st.error(f"เกิดข้อผิดพลาดในการประมวลผลไฟล์หรือเชื่อมต่อ API: {e}")
-
 
 if "sentence_df" in st.session_state:
     st.markdown("---")
